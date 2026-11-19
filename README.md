@@ -1,6 +1,10 @@
 # Best Deal Calculator
 
-A Spring Boot storefront for exploring historical prices from six Indian retailers and checking recent Rewalto observations for individual products. Search by product name, filter by retailer, brand, category or price, and sort results by price.
+A Spring Boot storefront for exploring historical prices from six Indian retailers and checking recent Rewalto observations for individual products. Search by product name, filter by retailer, brand, category or price, and sort results by price. The storefront is live at <https://bestdealcalculator.onrender.com>.
+
+## Live Demo
+
+[Open Best Deal Calculator](https://bestdealcalculator.onrender.com)
 
 ## Run locally
 
