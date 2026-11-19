@@ -44,4 +44,12 @@ Run `./mvnw.cmd clean verify` on Windows or `sh mvnw clean verify` on Linux and 
 
 ## Render deployment
 
-The included Dockerfile builds and tests the application. The Render Blueprint defines one Docker web service, accepts the environment variables above, and uses the home page for its HTTP health check. Supply secrets through Render environment settings. The configuration has been prepared for deployment; the Docker image still needs a runtime smoke test.
+The included Dockerfile builds and tests the application. The Render Blueprint defines one Docker web service, accepts the environment variables above, and uses the home page for its HTTP health check. Supply secrets through Render environment settings. The runtime uses Java 17 with a non-root user. Render supplies PORT at runtime. Set DB_URL to the existing Supabase JDBC connection string with TLS enabled. Docker image startup still needs a smoke test on a Docker-capable host.
+
+## Demonstration acceptance
+
+All six Maven tests passed on 19 November 2026. The packaged JAR started against read-only Supabase. Chromium checks passed for searching, all six retailer filters, price bounds, sorting, historical prices, product details, images and placeholders, and layouts from 360 to 1280 pixels.
+
+The catalog contained 4,497 products and 4,497 offers. Zero historical products qualified for verified multi-retailer comparisons. One real recent-price check for Alisha Solid Women's Cycling Shorts returned HTTP 200, zero verified offers, and a zero-credit receipt. A repeat click used the cache. The catalog-wide number of recent matches is unknown because recent searches run on demand.
+
+For the demonstration, use the catalog to show browsing, filtering and historical prices. Use the automated tests to demonstrate positive verified savings. The regression test also covers duplicate listings from one retailer. Savings compare the lowest eligible price from each distinct retailer, so a more expensive duplicate cannot inflate the difference.

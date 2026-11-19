@@ -68,4 +68,13 @@ class RewaltoApiServiceTest {
         assertTrue(RewaltoApiService.parse(product(),
                 json.readTree("{\"data\":[],\"meta\":{\"credits\":{\"charged\":0}}}"), NOW).offers().isEmpty());
     }
+    @Test
+    void expensiveDuplicateAtCheapestRetailerDoesNotInflateSavings() {
+        String payload = "{\"data\":[" + listing("nykaa", 9900) + "," + listing("amazon", 11000)
+                + "," + listing(" NYKAA ", 20000) + "]}";
+        var result = RewaltoApiService.parse(product(), json.readTree(payload), NOW);
+        assertEquals("nykaa", result.cheapestRetailer());
+        assertEquals(new BigDecimal("11.00"), result.savings());
+        assertEquals(new BigDecimal("10.00"), result.percentage());
+    }
 }

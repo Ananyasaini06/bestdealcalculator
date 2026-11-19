@@ -115,7 +115,7 @@ public class RewaltoApiService {
             } catch (java.time.format.DateTimeParseException invalid) {
                 continue;
             }
-            String retailer = listing.path("retailer").asText("");
+            String retailer = normalize(listing.path("retailer").asText(""));
             if (retailer.isBlank()) {
                 continue;
             }
@@ -137,7 +137,11 @@ public class RewaltoApiService {
                     && Instant.parse(first.observedAt()).atOffset(ZoneOffset.UTC).toLocalDate()
                         .equals(Instant.parse(offer.observedAt()).atOffset(ZoneOffset.UTC).toLocalDate()));
             if (comparable) {
-                BigDecimal highest = offers.get(offers.size() - 1).price();
+                Map<String, BigDecimal> lowestByRetailer = new HashMap<>();
+                for (RecentOffer offer : offers) {
+                    lowestByRetailer.merge(offer.retailer(), offer.price(), BigDecimal::min);
+                }
+                BigDecimal highest = Collections.max(lowestByRetailer.values());
                 savings = highest.subtract(first.price());
                 percentage = savings.movePointRight(2).divide(highest, 2, RoundingMode.HALF_UP);
                 cheapest = first.retailer();

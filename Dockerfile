@@ -6,8 +6,7 @@ RUN mvn -B clean verify
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
-RUN groupadd --system app && useradd --system --gid app app
-COPY --from=build --chown=app:app /app/target/bestdealcalculator-0.0.1-SNAPSHOT.jar app.jar
-USER app
+COPY --from=build /app/target/bestdealcalculator-0.0.1-SNAPSHOT.jar app.jar
+USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=65.0", "-jar", "/app/app.jar"]
