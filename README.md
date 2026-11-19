@@ -1,0 +1,47 @@
+# Best Deal Calculator
+
+A Spring Boot storefront for exploring historical prices from six Indian retailers and checking recent Rewalto observations for individual products. Search by product name, filter by retailer, brand, category or price, and sort results by price.
+
+## Run locally
+
+Install JDK 17 and configure these environment variables for the process that launches Spring Boot.
+
+| Variable | Purpose |
+| --- | --- |
+| DB_URL | PostgreSQL JDBC URL for the existing Supabase database, with TLS enabled |
+| DB_USERNAME | Database user with read access to the catalog |
+| DB_PASSWORD | Database password |
+| REWALTO_API_KEY | Optional server-side key with data:read and usage:read scopes for recent prices |
+| PORT | HTTP port (default 8080) |
+
+Use IntelliJ run-configuration environment variables or export the variables in your shell. The app expects existing products and offers tables and validates their schema on startup. Database exports and local credentials are excluded from the repository.
+
+On Windows, run:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+On Linux or macOS, run:
+
+```sh
+sh mvnw spring-boot:run
+```
+
+Open the storefront at http://localhost:8080.
+
+## How price comparison works
+
+Historical listings come from Supabase. Cross-store comparisons require a checksum-valid labeled barcode, matching brand, and matching normalized variant title. Ambiguous products appear as single-store listings.
+
+**Check Recent Prices** requests up to ten Rewalto listings on demand. Results require a matching brand and variant title, a recorded INR price, and a recent observation timestamp. The page displays the observation time, location and retailer link when supplied. Recent savings require multiple retailers, a shared canonical product, the same location and the same UTC observation day. Savings are measured against the highest compared price.
+
+The app checks available free credits before an uncached request. It caches results for 24 hours and limits uncached searches to 20 attempts per UTC day with a 30-second interval. Limits and cached results are held in memory per instance and reset on restart.
+
+## Build and test
+
+Run `./mvnw.cmd clean verify` on Windows or `sh mvnw clean verify` on Linux and macOS. The test suite uses H2 and can run without external credentials. Maven creates the executable JAR in `target/`.
+
+## Render deployment
+
+The included Dockerfile builds and tests the application. The Render Blueprint defines one Docker web service, accepts the environment variables above, and uses the home page for its HTTP health check. Supply secrets through Render environment settings. The configuration has been prepared for deployment; the Docker image still needs a runtime smoke test.

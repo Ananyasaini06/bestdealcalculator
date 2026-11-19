@@ -1,0 +1,271 @@
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Results | Best Deal Calculator</title>
+
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/search.css}">
+    <script th:src="@{/js/product-images.js}"></script>
+</head>
+
+<body class="shop-page">
+
+<header class="shop-header">
+    <div class="shop-container shop-header-inner">
+        <a th:href="@{/}" class="shop-logo">Best Deal <span>Calculator</span></a>
+        <form th:action="@{/search}" method="get" class="shop-search" role="search">
+            <input type="search" id="search-query" name="query" aria-label="Search products"
+                   placeholder="Search products..." th:value="${query}">
+            <input th:each="filter : ${appliedFilters}" type="hidden"
+                   th:name="${filter.key}" th:value="${filter.value}">
+            <button type="submit">Search</button>
+        </form>
+    </div>
+</header>
+
+<main class="shop-container shop-main">
+    <section class="results-section">
+
+        <div class="results-toolbar">
+            <div>
+                <h1>Search results</h1>
+                <p th:text="|${#lists.size(products)} products found|">0 products found</p>
+            </div>
+            <button type="button" id="open-filters" class="filter-toggle"
+                    aria-haspopup="dialog" aria-controls="filter-drawer" aria-expanded="false">
+                Filters
+            </button>
+        </div>
+
+        <p class="empty-results" th:if="${#lists.isEmpty(products)}">
+            No matching products found. Try changing your search or filters.
+        </p>
+
+        <div class="products-grid">
+
+            <article class="product-card"
+                     th:each="product : ${products}">
+
+                <div class="product-image">
+
+                    <img loading="lazy"
+                         th:src="${product.displayImageUrl} ?: @{/images/product-placeholder.png}"
+                         th:attr="data-image-fallback=@{/images/product-placeholder.png}"
+                         th:alt="${product.name}">
+                </div>
+
+                <div class="product-info">
+
+                    <h3 th:text="${product.name}">Product Name</h3>
+
+                    <p th:if="${product.brand != null}"
+                       th:text="${product.brand}">Brand</p>
+
+                    <p th:if="${product.category != null}"
+                       th:text="${product.category}">Category</p>
+
+                    <div th:with="offers=${productOffers[product.id]}, comparison=${comparisons[product.id]}">
+
+                        <div th:if="${offers != null and !#lists.isEmpty(offers)}">
+
+                            <p class="best-price">
+                                <span th:text="${comparison.verified()} ? 'Lowest historical price' : 'Historical price'"></span>
+                                <strong th:text="'₹' + ${#numbers.formatDecimal(offers[0].price, 1, 2)}">
+                                    ₹0.00
+                                </strong>
+                            </p>
+
+                            <div class="offer-row"
+                                 th:each="offer : ${offers}">
+
+                                <span th:text="${offer.storeName}">
+                                    Store
+                                </span>
+
+                                <strong th:text="'₹' + ${#numbers.formatDecimal(offer.price, 1, 2)}">
+                                    ₹0.00
+                                </strong>
+
+                            </div>
+
+                            <p class="savings-text" th:if="${comparison.verified()}"
+                               th:text="|Price difference: &#8377;${#numbers.formatDecimal(comparison.difference(), 1, 2)} (${#numbers.formatDecimal(comparison.percentage(), 1, 2)}% savings vs. highest)|">
+                            </p>
+                            <p class="data-note" th:unless="${comparison.verified()}">
+                                No verified cross-store comparison available.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+                    <a class="details-button"
+                       th:href="@{/product/{id}(id=${product.id})}">
+                        Compare Deals
+                    </a>
+
+                </div>
+
+            </article>
+
+        </div>
+
+        <p class="data-note">
+            Historical prices from the dataset. Check the store for current prices.
+        </p>
+
+    </section>
+
+</main>
+
+<dialog id="filter-drawer" class="filter-drawer" aria-labelledby="filter-title">
+    <div class="drawer-header">
+        <h2 id="filter-title">Filters</h2>
+        <button type="button" id="close-filters" class="filter-toggle" aria-label="Close filters" autofocus>&times;</button>
+    </div>
+    <form th:action="@{/search}" method="get" id="filter-form">
+        <input type="hidden" name="query" th:value="${query}">
+        <div class="filters">
+
+            <div class="filter-group">
+                <label for="brand">Brand</label>
+                <select id="brand" name="brand">
+                    <option value="">All Brands</option>
+
+                    <option th:each="b : ${brands}"
+                            th:value="${b}"
+                            th:text="${b}"
+                            th:selected="${b.equalsIgnoreCase(brand)}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="category">Category</label>
+                <select id="category" name="category">
+                    <option value="">All Categories</option>
+
+                    <option th:each="c : ${categories}"
+                            th:value="${c}"
+                            th:text="${c}"
+                            th:selected="${c.equalsIgnoreCase(category)}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="store">Shopping Website</label>
+                <select id="store" name="store">
+                    <option value="">All Websites</option>
+
+                    <option th:each="s : ${stores}"
+                            th:value="${s}"
+                            th:text="${s}"
+                            th:selected="${s.equalsIgnoreCase(store)}">
+                    </option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="minPrice">Minimum Price (₹)</label>
+                <input type="number"
+                       id="minPrice"
+                       name="minPrice"
+                       min="0"
+                       step="0.01"
+                       placeholder="No minimum"
+                       th:value="${minPrice}">
+            </div>
+
+            <div class="filter-group">
+                <label for="maxPrice">Maximum Price (₹)</label>
+                <input type="number"
+                       id="maxPrice"
+                       name="maxPrice"
+                       min="0"
+                       step="0.01"
+                       placeholder="No maximum"
+                       th:value="${maxPrice}">
+            </div>
+
+            <div class="filter-group">
+                <label for="sort">Sort By</label>
+                <select id="sort" name="sort">
+                    <option value="low"
+                            th:selected="${!sort.equalsIgnoreCase('high')}">
+                        Price: Low to High
+                    </option>
+
+                    <option value="high"
+                            th:selected="${sort.equalsIgnoreCase('high')}">
+                        Price: High to Low
+                    </option>
+                </select>
+            </div>
+
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit">Apply Filters</button>
+
+            <a class="clear-filters"
+               th:href="@{/search(query=${query})}">
+                Clear Filters
+            </a>
+        </div>
+
+    </form>
+</dialog>
+
+<script>
+    const drawer = document.getElementById('filter-drawer');
+    const openFilters = document.getElementById('open-filters');
+    const filterForm = document.getElementById('filter-form');
+
+    openFilters.addEventListener('click', () => {
+        drawer.showModal();
+        openFilters.setAttribute('aria-expanded', 'true');
+    });
+
+    document.getElementById('close-filters').addEventListener('click', () => drawer.close());
+    drawer.addEventListener('click', (event) => {
+        if (event.target === drawer && event.clientX >= drawer.getBoundingClientRect().right) {
+            drawer.close();
+        }
+    });
+
+    const currentQuery = () => document.getElementById('search-query').value;
+    const minPrice = document.getElementById('minPrice');
+    const maxPrice = document.getElementById('maxPrice');
+    const validatePriceRange = () => {
+        maxPrice.setCustomValidity(minPrice.value && maxPrice.value
+            && Number(minPrice.value) > Number(maxPrice.value)
+            ? 'Maximum price must be at least the minimum price.' : '');
+    };
+    minPrice.addEventListener('input', validatePriceRange);
+    maxPrice.addEventListener('input', validatePriceRange);
+    filterForm.addEventListener('reset', () => maxPrice.setCustomValidity(''));
+
+    filterForm.addEventListener('submit', () => {
+        filterForm.elements.query.value = currentQuery();
+    });
+
+    const clearFilters = filterForm.querySelector('.clear-filters');
+    clearFilters.addEventListener('click', () => {
+        const url = new URL(clearFilters.href);
+        url.searchParams.set('query', currentQuery());
+        clearFilters.href = url.href;
+    });
+
+    drawer.addEventListener('close', () => {
+        filterForm.reset();
+        openFilters.setAttribute('aria-expanded', 'false');
+        openFilters.focus();
+    });
+</script>
+
+</body>
+</html>

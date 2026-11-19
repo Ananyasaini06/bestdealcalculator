@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request unavailable | Best Deal Calculator</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/search.css}">
+</head>
+<body class="shop-page">
+<header class="shop-header">
+    <div class="shop-container"><a class="shop-logo" th:href="@{/}">Best Deal Calculator</a></div>
+</header>
+<main class="shop-container shop-main">
+    <h1 th:text="${status == 404} ? 'Page not found' : 'Unable to complete this request'"></h1>
+    <p th:text="${status == 400} ? 'Check your search and price range, then try again.' : 'Please return to search and try again.'"></p>
+    <a class="store-button" th:href="@{/}">Return to search</a>
+</main>
+</body>
+</html>

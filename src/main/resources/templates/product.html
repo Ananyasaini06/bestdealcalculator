@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Details | Best Deal Calculator</title>
+
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/search.css}">
+    <script th:src="@{/js/product-images.js}"></script>
+    <script defer th:src="@{/js/recent-prices.js}"></script>
+</head>
+
+<body class="shop-page">
+
+<header class="shop-header">
+    <div class="shop-container shop-header-inner">
+        <a href="/" class="shop-logo">Best Deal Calculator</a>
+    </div>
+</header>
+
+<main class="shop-container shop-main">
+
+    <section class="product-details">
+
+        <a href="javascript:history.back()" class="back-link">
+            ← Back to Search
+        </a>
+
+        <div class="details-layout">
+
+            <div class="details-image">
+                <img
+                     th:src="${product.displayImageUrl} ?: @{/images/product-placeholder.png}"
+                     th:attr="data-image-fallback=@{/images/product-placeholder.png}"
+                     th:alt="${product.name}">
+            </div>
+
+            <div class="details-info">
+
+                <h1 th:text="${product.name}">Product Name</h1>
+
+                <p th:if="${product.brand != null}"
+                   th:text="'Brand: ' + ${product.brand}"></p>
+
+                <p th:if="${product.category != null}"
+                   th:text="'Category: ' + ${product.category}"></p>
+
+                <h2 th:text="${comparison.verified()} ? 'Compare historical prices' : 'Historical Price'"></h2>
+                <p th:unless="${comparison.verified()}">No verified cross-store comparison available.</p>
+
+                <p th:if="${#lists.isEmpty(offers)}">
+                    No offers available.
+                </p>
+
+                <div class="comparison-row"
+                     th:each="offer, stat : ${offers}">
+
+                    <div>
+                        <strong th:text="${offer.storeName}">Store</strong>
+
+                        <span class="lowest-badge"
+                              th:if="${stat.first and comparison.verified()}">
+                            Lowest historical price
+                        </span>
+                    </div>
+
+                    <strong th:text="'₹' + ${#numbers.formatDecimal(offer.price, 1, 2)}">
+                        ₹0.00
+                    </strong>
+
+                    <a th:if="${offer.productUrl != null and !#strings.isEmpty(offer.productUrl)}"
+                       th:href="${offer.productUrl}"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="store-button">
+                        Visit Store
+                    </a>
+
+                </div>
+
+                <div class="savings-box" th:if="${comparison.verified()}"
+                     th:text="|Price difference: &#8377;${#numbers.formatDecimal(comparison.difference(), 1, 2)} (${#numbers.formatDecimal(comparison.percentage(), 1, 2)}% savings vs. highest)|">
+                </div>
+
+                <section class="recent-prices" aria-labelledby="recent-title">
+                    <h2 id="recent-title">Recently Retrieved Price</h2>
+                    <button type="button" id="check-recent-prices"
+                            th:attr="data-url=@{/product/{id}/recent-prices(id=${product.id})}">
+                        Check Recent Prices
+                    </button>
+                    <p class="data-note">Recorded observations from the last 30 days. Prices vary by time and location.
+                        Each uncached check requests up to 10 listings and may use 1 API credit.</p>
+                    <p id="recent-status" role="status" aria-live="polite"></p>
+                    <div id="recent-results"></div>
+                </section>
+
+                <p class="data-note">
+                    Historical dataset prices. Actual prices may differ.
+                </p>
+
+            </div>
+        </div>
+
+    </section>
+
+</main>
+
+</body>
+</html>

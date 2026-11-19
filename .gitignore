@@ -1,0 +1,60 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# Local credentials and diagnostics
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.log
+application-local.properties
+application-local.yml
+application-local.yaml
+.run/
+*.run.xml
+*.env
+.envrc
+secrets/
+credentials.json
+secrets.properties
+*.pfx
+*.keystore
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+# Local catalog export, unnecessary for building or running the application
+/flipkart_supabase_import.sql
