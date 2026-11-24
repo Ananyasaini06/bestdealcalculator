@@ -31,11 +31,13 @@
 
         <div class="details-layout">
 
-            <div class="details-image">
+            <div class="details-image" th:with="photos=${product.displayImageUrls}">
                 <img
-                     th:src="${product.displayImageUrl} ?: @{/images/product-placeholder.png}"
-                     th:attr="data-image-fallback=@{/images/product-placeholder.png}"
-                     th:alt="${product.name}">
+                     th:src="${#lists.isEmpty(photos)} ? @{/images/product-placeholder.png} : ${photos[0]}"
+                     th:attr="data-image-fallback=@{/images/product-placeholder.png},
+                                  data-image-alternates=${#lists.size(photos) > 1 ? #strings.listJoin(photos.subList(1, photos.size()), ' ') : null},
+                                  data-image-unavailable=${'Photo unavailable for ' + product.name}"
+                     th:alt="${#lists.isEmpty(photos) ? 'Photo unavailable for ' + product.name : product.name}">
             </div>
 
             <div class="details-info">

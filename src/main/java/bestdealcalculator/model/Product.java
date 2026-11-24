@@ -6,6 +6,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 @Entity
 @Table(name = "products")
@@ -70,36 +72,38 @@ public class Product {
         this.imageUrl = imageUrl;
     }
 
-    public String getDisplayImageUrl() {
+    public List<String> getDisplayImageUrls() {
         if (imageUrl == null || imageUrl.isBlank()) {
-            return null;
+            return List.of();
         }
 
         String value = imageUrl.strip();
-        // The original Flipkart import stores image lists as JSON.
+        var urls = new LinkedHashSet<String>();
+        // The historical imports use JSON arrays and pipe-separated galleries.
         if (value.startsWith("[")) {
             try {
                 var images = IMAGE_JSON.readTree(value);
                 for (var image : images) {
-                    String url = image.isString() ? displayUrl(image.stringValue()) : null;
-                    if (url != null) {
-                        return url;
+                    if (image.isString()) {
+                        addDisplayUrl(urls, image.stringValue());
                     }
                 }
             } catch (JacksonException ignored) {
-                // Malformed image metadata falls back to the placeholder.
+                return List.of();
             }
-            return null;
+        } else {
+            for (String candidate : value.split("\\|")) {
+                addDisplayUrl(urls, candidate);
+            }
         }
+        return List.copyOf(urls);
+    }
 
-        // Some store records contain a pipe-separated gallery.
-        for (String candidate : value.split("\\|")) {
-            String url = displayUrl(candidate);
-            if (url != null) {
-                return url;
-            }
+    private static void addDisplayUrl(LinkedHashSet<String> urls, String candidate) {
+        String url = displayUrl(candidate);
+        if (url != null) {
+            urls.add(url);
         }
-        return null;
     }
 
     private static String displayUrl(String candidate) {
@@ -118,6 +122,10 @@ public class Product {
             if (("img5a.flixcart.com".equalsIgnoreCase(host) || "img6a.flixcart.com".equalsIgnoreCase(host))
                     && uri.getRawPath().startsWith("/image/")) {
                 return "https://rukminim2.flixcart.com" + asciiUrl.substring(authorityEnd);
+            }
+
+            if (!"https".equalsIgnoreCase(scheme)) {
+                return null;
             }
 
             // Historical Amazon links may include an expired CDN path prefix.
