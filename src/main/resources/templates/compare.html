@@ -4,68 +4,141 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Compare Prices | Best Deal Calculator</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-    <link rel="stylesheet" th:href="@{/css/search.css}">
+    <link rel="stylesheet" th:href="@{/css/compare.css}">
+    <script th:src="@{/js/product-images.js}"></script>
+    <script defer th:src="@{/js/compare.js}"></script>
 </head>
-<body class="shop-page">
-<header class="shop-header">
-    <div class="shop-container shop-header-inner">
-        <a class="shop-logo" th:href="@{/}">Best Deal Calculator</a>
+<body class="comparison-site">
+<header th:replace="~{fragments/comparison :: header('compare')}"></header>
+<main class="shell compare-main" id="content">
+    <section class="compare-intro">
+        <h1>Compare Prices</h1>
+        <p>Search Rewalto’s dated observations. Add a PIN code to check offers in your area.</p>
+        <form th:replace="~{fragments/comparison :: search(${query}, ${pincode})}"></form>
+        <div th:replace="~{fragments/comparison :: loading}"></div>
+    </section>
+
+    <div class="notice error" th:if="${error}" role="alert">
+        <strong>Search could not be completed</strong><p th:text="${error}"></p>
     </div>
-</header>
-<main class="shop-container shop-main">
-    <h1>Compare Prices</h1>
-    <p>Search products matched by Rewalto. Enter a PIN code to focus on prices recorded in your area.</p>
-    <form action="/compare" method="get">
-        <label for="query">Product name</label>
-        <input type="search" id="query" name="query" maxlength="200" th:value="${query}" required>
-        <label for="pincode">PIN code (optional)</label>
-        <input type="text" id="pincode" name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}"
-               maxlength="6" th:value="${pincode}">
-        <button type="submit">Find matching products</button>
-    </form>
-    <p th:if="${error}" th:text="${error}" role="alert"></p>
-    <section th:if="${products != null}" aria-labelledby="products-heading">
-        <h2 id="products-heading">Select a product and pack size</h2>
-        <p th:if="${#lists.isEmpty(products)}">Rewalto returned no matching products. Try fewer words.</p>
-        <ul>
-            <li th:each="item : ${products}">
-                <a th:href="@{/compare(query=${query},pincode=${pincode},product=${item.slug})}"
-                   th:text="${item.name}"></a>
-                <span th:unless="${item.packSize.isBlank()}" th:text="| · ${item.packSize}|"></span>
-            </li>
-        </ul>
+
+    <section th:if="${products != null}" class="results" aria-labelledby="products-heading" data-filter-group>
+        <div class="section-heading">
+            <div><h2 id="products-heading">Choose a product</h2>
+                <p th:text="|${#lists.size(products)} results for “${query}”|"></p></div>
+            <div th:unless="${#lists.isEmpty(products)}" class="filter-bar" hidden data-controls>
+                <label>Pack size <select aria-label="Pack size" data-filter="pack"><option value="">All packs</option></select></label>
+                <label>Retailer <select aria-label="Retailer" data-filter="retailers"><option value="">All retailers</option></select></label>
+                <label>Sort <select aria-label="Sort" data-sort><option value="">Relevance</option><option value="price">Lowest observed price</option>
+                    <option value="retailers">Most listed retailers</option></select></label>
+            </div>
+        </div>
+        <div class="notice" th:if="${#lists.isEmpty(products)}">
+            <strong>No matching products</strong><p>Try a shorter product name or search without a PIN code.</p>
+        </div>
+        <p class="notice" hidden data-filter-empty>No products match the selected filters.</p>
+        <div class="compare-grid" data-items>
+            <article class="compare-card" th:each="item : ${products}"
+                     th:attr="data-pack=${item.packSize},data-retailers=${#strings.listJoin(item.retailers, ',')},data-price=${item.fromPrice},data-retailer-count=${#lists.size(item.retailers)}" data-item>
+                <div th:replace="~{fragments/comparison :: photo(${item.imageUrl}, ${item.name})}"></div>
+                <div class="card-copy">
+                    <p class="product-brand" th:text="${item.brand.isBlank() ? 'Brand not reported' : item.brand}"></p>
+                    <h3 th:text="${item.name}"></h3>
+                    <div class="facts">
+                        <span th:text="${item.packSize.isBlank() ? 'Pack not reported' : item.packSize}"></span>
+                        <span th:unless="${#lists.isEmpty(item.retailers)}" th:text="|${#lists.size(item.retailers)} listed ${#lists.size(item.retailers) == 1 ? 'retailer' : 'retailers'}|"></span>
+                    </div>
+                    <p class="observed-price" th:if="${item.fromPrice != null}" th:text="|From ₹${item.fromPrice} observed|"></p>
+                    <a class="button secondary" th:href="@{/compare(query=${query},pincode=${pincode},product=${item.slug})}"
+                       th:attr="aria-label=|Compare Prices for ${item.name}|">Compare Prices <span aria-hidden="true">→</span></a>
+                </div>
+            </article>
+        </div>
     </section>
-    <section th:if="${comparison != null}" aria-labelledby="selected-product">
-        <h2 id="selected-product" th:text="${comparison.product.name}"></h2>
-        <p th:unless="${comparison.product.packSize.isBlank()}" th:text="|Pack size: ${comparison.product.packSize}|"></p>
-        <a th:if="${!query.isBlank()}" th:href="@{/compare(query=${query},pincode=${pincode})}">Back to matching products</a>
-        <h3>Recorded Rewalto offers</h3>
-        <p th:if="${!comparison.pinCovered}">Rewalto has no recent coverage for this PIN code.</p>
-        <p th:if="${!comparison.pinCovered and !#lists.isEmpty(comparison.nearbyPins)}"
-           th:text="|Nearby covered PIN codes: ${#strings.listJoin(comparison.nearbyPins, ', ')}|"></p>
-        <p th:if="${#lists.isEmpty(comparison.offers)}">No dated offers returned for this selection.</p>
-        <p th:if="${comparison.verifiedRetailers >= 2}"
-           th:text="|${comparison.verifiedRetailers} retailers have verified dated prices for this product.|"></p>
-        <ul th:unless="${#lists.isEmpty(comparison.offers)}">
-            <li th:each="offer : ${comparison.offers}">
-                <strong th:text="${offer.retailerName}"></strong>
-                <span th:text="${offer.price == null ? 'Price not reported' : '₹' + offer.price}"></span>
-                <span th:text="| · ${offer.availability} · ${offer.observedAt} (UTC)|"></span>
-                <span th:text="${offer.pincode.isBlank() ? ' · Location not reported' : ' · Location ' + offer.pincode}"></span>
-                <span th:unless="${offer.verified}"> · Pack or identity unverified</span>
-                <a th:if="${offer.productUrl}" th:href="${offer.productUrl}" rel="noopener noreferrer">Visit retailer</a>
-                <a th:if="${offer.sourceUrl}" th:href="${offer.sourceUrl}" rel="noopener noreferrer">Source reading</a>
-            </li>
-        </ul>
-        <p th:if="${comparison.savings != null}" th:with="result=${comparison.savings}"
-           th:text="|${result.retailerName} · Lowest observed option · Difference versus the highest compared price: ₹${result.amount} (${result.percent}%) across ${result.retailers} retailers at PIN ${result.pincode}.|"></p>
-        <p th:if="${comparison.savings == null and !#lists.isEmpty(comparison.offers)}">
-            Savings require verified in-stock prices from at least two retailers at the same PIN code within 24 hours.
-        </p>
-        <p>Source: Rewalto. Prices and stock reflect the observation times shown.</p>
+
+    <section th:if="${comparison != null}" class="comparison-detail" aria-labelledby="selected-product">
+        <a class="back-link" th:href="@{/compare(query=${query},pincode=${pincode})}">← Back to product search</a>
+        <div class="detail-heading">
+            <div th:replace="~{fragments/comparison :: photo(${comparison.product.imageUrl}, ${comparison.product.name})}"></div>
+            <div class="detail-info">
+                <p class="product-brand" th:unless="${comparison.product.brand.isBlank()}" th:text="${comparison.product.brand}"></p>
+                <h2 id="selected-product" th:text="${comparison.product.name}"></h2>
+                <p class="pack-detail" th:text="${comparison.product.packSize.isBlank() ? 'Pack not reported' : comparison.product.packSize}"></p>
+                <form class="detail-pin" th:action="@{/compare}" method="get" data-lookup>
+                    <input type="hidden" name="product" th:value="${comparison.product.slug}">
+                    <input type="hidden" name="query" th:value="${query}">
+                    <div class="field">
+                        <label for="detail-pincode">Delivery PIN</label>
+                        <input id="detail-pincode" name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}"
+                               maxlength="6" th:value="${pincode}" placeholder="e.g. 110016" autocomplete="postal-code">
+                    </div>
+                    <button class="button primary" type="submit">Update PIN</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="notice" th:if="${!comparison.pinCovered}">
+            <strong>No recent coverage for this PIN code</strong>
+            <div th:unless="${#lists.isEmpty(comparison.nearbyPins)}" class="suggestion-links">
+                <span>Nearby covered PINs</span>
+                <a th:each="pin : ${comparison.nearbyPins}" th:text="${pin}"
+                   th:href="@{/compare(query=${query},pincode=${pin},product=${comparison.product.slug})}"></a>
+            </div>
+        </div>
+
+        <div class="savings-panel" th:if="${comparison.savings != null}" th:with="result=${comparison.savings}">
+            <div><span class="preview-label">Lowest eligible observed price</span><strong th:text="${result.retailerName}"></strong></div>
+            <p th:text="|₹${result.amount} lower (${result.percent}%) versus the highest of ${result.retailers} eligible retailer prices at PIN ${result.pincode}.|"></p>
+        </div>
+        <div class="notice" th:if="${comparison.savings == null and !#lists.isEmpty(comparison.offers)}">
+            <strong>Savings unavailable</strong>
+            <p th:text="${pincode.isBlank() ? 'Enter a delivery PIN to check for comparable offers in one location.' : 'Savings require at least two verified in-stock offers at this PIN within 24 hours of the newest eligible observation.'}"></p>
+        </div>
+
+        <section class="offer-section" aria-labelledby="offers-heading" data-filter-group>
+            <div class="section-heading">
+                <div><h2 id="offers-heading">Recorded Rewalto offers</h2>
+                    <p>Prices and stock reflect the observation times shown.</p></div>
+                <div th:unless="${#lists.isEmpty(comparison.offers)}" class="filter-bar" hidden data-controls>
+                    <label>Retailer <select aria-label="Retailer" data-filter="retailer"><option value="">All retailers</option></select></label>
+                    <label>Stock <select aria-label="Stock" data-filter="stock"><option value="">All stock statuses</option></select></label>
+                    <label>Sort <select aria-label="Sort" data-sort><option value="">Most recent</option><option value="price">Lowest observed price</option>
+                        <option value="retailer">Retailer name</option></select></label>
+                </div>
+            </div>
+            <p class="notice" th:if="${#lists.isEmpty(comparison.offers)}">No dated offers are available for this selection.</p>
+            <p class="notice" hidden data-filter-empty>No offers match the selected filters.</p>
+            <div class="offer-grid" data-items>
+                <article class="offer-card" th:each="offer : ${comparison.offers}" data-item
+                         th:with="winner=${comparison.savings != null and #lists.contains(comparison.savings.cheapestRetailers, offer.retailer)}"
+                         th:classappend="${winner} ? 'eligible-winner'"
+                         th:attr="data-price=${offer.price},data-retailer=${offer.retailerName},data-stock=${offer.availability}">
+                    <div class="offer-top">
+                        <h3 th:text="${offer.retailerName}"></h3>
+                        <span class="stock" th:classappend="${offer.availability == 'In stock'} ? 'available'" th:text="${offer.availability}"></span>
+                    </div>
+                    <p class="offer-price" th:text="${offer.price == null ? 'Price not reported' : '₹' + offer.price}"></p>
+                    <p class="winner-label" th:if="${winner}">Lowest eligible price</p>
+                    <p class="unverified" th:unless="${offer.verified}">Pack or identity unverified</p>
+                    <dl>
+                        <div><dt>Observed (UTC)</dt><dd><time th:datetime="${offer.observedAt}"
+                              th:text="${#temporals.format(offer.observedAt, 'dd MMM yyyy, HH:mm', 'UTC')}"></time></dd></div>
+                        <div><dt>Location</dt><dd th:text="${offer.pincode.isBlank() ? 'Not reported' : offer.pincode}"></dd></div>
+                    </dl>
+                    <div class="offer-links">
+                        <a th:if="${offer.productUrl}" th:href="${offer.productUrl}" rel="noopener noreferrer">Visit retailer →</a>
+                        <a th:if="${offer.sourceUrl}" th:href="${offer.sourceUrl}" rel="noopener noreferrer">Source reading →</a>
+                    </div>
+                </article>
+            </div>
+        </section>
     </section>
-    <p><a th:href="@{/search}">Browse the historical catalogue</a></p>
+
+    <section class="notice" th:if="${error == null and products == null and comparison == null}">
+        <strong>Find a product and pack</strong><p>Start with a brand and product name. Add a PIN if you want location-specific prices.</p>
+        <div class="suggestion-links"><a th:href="@{/compare(query='Dove Shampoo')}">Try Dove Shampoo →</a></div>
+    </section>
 </main>
+<footer th:replace="~{fragments/comparison :: footer}"></footer>
 </body>
 </html>

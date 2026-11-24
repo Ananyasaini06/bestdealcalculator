@@ -1,41 +1,60 @@
-
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Best Deal Calculator</title>
-    <link rel="stylesheet" href="/css/style.css">
+    <title>Best Deal Calculator | Compare retailer prices</title>
+    <link rel="stylesheet" th:href="@{/css/compare.css}">
+    <script th:src="@{/js/product-images.js}"></script>
+    <script defer th:src="@{/js/compare.js}"></script>
 </head>
-
-<body class="home-page">
-
-<header>
-    <h1>Best Deal Calculator</h1>
-    <p>Compare prices. Find the best deal. Save money.</p>
-</header>
-
-<main>
-    <h2>Search the Historical Catalogue</h2>
-
-    <form action="/search" method="get">
-        <input
-                type="text"
-                name="query"
-                aria-label="Search products"
-                placeholder="Search for a product..."
-                required
-        >
-        <button type="submit">Search Historical Prices</button>
-    </form>
-
-    <p><a href="/compare">Compare Prices</a> using recent Rewalto observations.</p>
+<body class="comparison-site">
+<header th:replace="~{fragments/comparison :: header('home')}"></header>
+<main id="content">
+    <section class="home-hero">
+        <div class="shell">
+            <div class="hero-layout">
+                <div>
+                    <h1>Compare prices.<br><em>Shop informed.</em></h1>
+                    <p class="hero-copy">Find the right pack, check dated prices across retailers, and compare offers at your delivery PIN.</p>
+                </div>
+                <a class="hero-preview" th:href="@{/compare(product='dove-hair-fall-rescue-shampoo-5fb28a32',pincode='110016')}">
+                    <div class="preview-media"><div th:replace="~{fragments/comparison :: photo('https://cdn.grofers.com/da/cms-assets/cms/product/1cac37b3-61c0-461e-94f4-5c27f1245612.png', 'Dove Hair Fall Rescue Shampoo')}"></div></div>
+                    <span class="preview-label">Featured comparison</span>
+                    <strong>Dove Hair Fall Rescue Shampoo</strong>
+                    <span class="preview-pack">180 ml <span aria-hidden="true">·</span> PIN 110016</span>
+                    <span class="preview-footer">View retailer observations <span aria-hidden="true">→</span></span>
+                </a>
+            </div>
+            <form th:replace="~{fragments/comparison :: search('', '')}"></form>
+            <div th:replace="~{fragments/comparison :: loading}"></div>
+            <div class="suggestion-links"><span>Try a search</span>
+                <a th:href="@{/compare(query='Dove Shampoo')}">Dove Shampoo</a>
+                <a th:href="@{/compare(query='Maggi Noodles')}">Maggi Noodles</a>
+            </div>
+        </div>
+    </section>
+    <section class="shell featured">
+        <div class="section-heading">
+            <h2>Featured comparisons</h2>
+            <a th:href="@{/compare}">Search all products <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="feature-grid">
+            <a class="feature-card" th:href="@{/compare(product='dove-hair-fall-rescue-shampoo-5fb28a32',pincode='110016')}">
+                <span>Dove <span aria-hidden="true">→</span></span>
+                <strong>Hair Fall Rescue Shampoo</strong><small>180 ml</small>
+            </a>
+            <a class="feature-card" th:href="@{/compare(product='baby-dove-rich-moisture-baby-shampoo-400ml-723c9271',pincode='110001')}">
+                <span>Baby Dove <span aria-hidden="true">→</span></span>
+                <strong>Rich Moisture Baby Shampoo</strong><small>400 ml</small>
+            </a>
+            <a class="feature-card" th:href="@{/compare(product='maggi-masala-2-minutes-instant-noodles-made-with-quality-spices-280g-d52c1619')}">
+                <span>Maggi <span aria-hidden="true">→</span></span>
+                <strong>Masala 2-Minute Noodles</strong><small>280 g</small>
+            </a>
+        </div>
+    </section>
 </main>
-
-<footer>
-    <p>© 2026 Best Deal Calculator. All rights reserved.</p>
-</footer>
-
+<footer th:replace="~{fragments/comparison :: footer}"></footer>
 </body>
 </html>
-

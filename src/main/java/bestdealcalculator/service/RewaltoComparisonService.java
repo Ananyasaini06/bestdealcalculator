@@ -34,12 +34,13 @@ public class RewaltoComparisonService {
         this.api = api;
     }
 
-    public record Product(String slug, String name, String brand, String packSize) {}
+    public record Product(String slug, String name, String brand, String packSize,
+                          String imageUrl, List<String> retailers, BigDecimal fromPrice) {}
     public record Offer(String retailer, String retailerName, BigDecimal price, Instant observedAt,
                         String pincode, String availability, String productUrl, String sourceUrl,
                         boolean verified) {}
     public record Savings(String retailerName, BigDecimal amount, BigDecimal percent,
-                          String pincode, int retailers) {}
+                          String pincode, int retailers, List<String> cheapestRetailers) {}
     public record Comparison(Product product, List<Offer> offers, Savings savings,
                              int verifiedRetailers, boolean pinCovered, List<String> nearbyPins) {}
     private record CacheEntry(JsonNode response, Instant expires) {}
@@ -190,7 +191,9 @@ public class RewaltoComparisonService {
                         ? "Tie at the lowest price" : lowest.retailerName();
                 return new Savings(winner, difference,
                         difference.movePointRight(2).divide(highest, 2, RoundingMode.HALF_UP),
-                        location.getKey(), comparable.size());
+                        location.getKey(), comparable.size(), comparable.stream()
+                                .filter(offer -> offer.price().compareTo(lowest.price()) == 0)
+                                .map(Offer::retailer).toList());
             }
         }
         return null;
@@ -216,8 +219,29 @@ public class RewaltoComparisonService {
     private static Product product(JsonNode row) {
         String slug = text(row, "slug");
         String name = text(row, "name");
-        return validSlug(slug) && !name.isBlank()
-                ? new Product(slug, name, text(row, "brand"), text(row, "packSize")) : null;
+        if (!validSlug(slug) || name.isBlank()) {
+            return null;
+        }
+        List<String> retailers = new ArrayList<>();
+        for (JsonNode retailer : row.path("retailers")) {
+            String key = retailer.asText("").strip().toLowerCase(Locale.ROOT);
+            if (key.matches("[a-z0-9_]{2,40}") && !retailers.contains(key)) {
+                retailers.add(key);
+            }
+        }
+        JsonNode amount = row.path("fromPricePaise");
+        BigDecimal fromPrice = amount.isIntegralNumber() && amount.canConvertToLong() && amount.asLong() > 0
+                ? BigDecimal.valueOf(amount.asLong(), 2) : null;
+        String imageUrl = link(row, "imageUrl");
+        if (imageUrl != null && !"https".equalsIgnoreCase(URI.create(imageUrl).getScheme())) {
+            imageUrl = null;
+        }
+        String brand = text(row, "brand");
+        if (brand.matches("\\[\"[^\"]+\"\\]")) {
+            brand = brand.substring(2, brand.length() - 2);
+        }
+        return new Product(slug, name, brand, text(row, "packSize"),
+                imageUrl, List.copyOf(retailers), fromPrice);
     }
 
     public static boolean validSlug(String slug) {

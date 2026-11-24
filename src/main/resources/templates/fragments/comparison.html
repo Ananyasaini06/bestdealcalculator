@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header class="site-header" th:fragment="header(active)">
+    <a class="skip-link" href="#content">Skip to content</a>
+    <nav class="shell nav" aria-label="Main navigation">
+        <a class="wordmark" th:href="@{/}"><span class="brand-icon" aria-hidden="true">→</span> Best Deal <span>Calculator</span></a>
+        <div class="nav-links">
+            <a th:href="@{/compare}" th:attr="aria-current=${active == 'compare' ? 'page' : null}">Compare Prices</a>
+            <a th:href="@{/search}">Historical Catalogue</a>
+        </div>
+    </nav>
+</header>
+
+<form class="comparison-search" th:fragment="search(query,pincode)" th:action="@{/compare}" method="get" data-lookup role="search">
+    <div class="field search-field">
+        <label for="query">Product name</label>
+        <input type="search" id="query" name="query" maxlength="200" th:value="${query}" list="suggestions"
+               placeholder="e.g. Dove Shampoo" autocomplete="off" required>
+        <datalist id="suggestions">
+            <option value="Dove Shampoo"></option><option value="Maggi Noodles"></option>
+        </datalist>
+    </div>
+    <div class="field pin-field">
+        <label for="pincode">PIN code <span>(optional)</span></label>
+        <input id="pincode" name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}"
+               maxlength="6" placeholder="e.g. 110016" th:value="${pincode}" autocomplete="postal-code">
+    </div>
+    <button class="button primary" type="submit">Compare Prices <span aria-hidden="true">→</span></button>
+</form>
+
+<div class="product-media" th:fragment="photo(url,name)" th:classappend="${url == null} ? 'is-placeholder'">
+    <img th:if="${url != null}" th:src="${url}" th:alt="${name}" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+         th:attr="data-image-fallback=@{/images/product-placeholder.png}">
+    <span th:if="${url == null}" class="media-placeholder"><span aria-hidden="true">◇</span> Photo unavailable</span>
+</div>
+
+<div class="skeleton-grid" th:fragment="loading" hidden data-skeleton role="status">
+    <span class="visually-hidden">Loading Rewalto observations</span>
+    <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+</div>
+
+<footer class="site-footer" th:fragment="footer">
+    <div class="shell footer-content">
+        <strong>Best Deal Calculator</strong><span>UCS553 · Enterprise Web Application</span>
+    </div>
+</footer>
+</body>
+</html>

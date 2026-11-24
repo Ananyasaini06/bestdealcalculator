@@ -15,6 +15,27 @@ class RewaltoComparisonServiceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void mapsProviderPhotoAndListingMetadataAndRejectsUnusableImages() throws Exception {
+        var api = mock(RewaltoApiService.class);
+        when(api.publicPrices("/v1/prices/search?q=Dove"))
+                .thenReturn(json.readTree("""
+                        {"products":[
+                          {"slug":"valid","name":"Dove 180 ml","imageUrl":"https://cdn.example.test/dove.png",
+                           "retailers":["blinkit","BLINKIT","zepto","bad retailer"],"fromPricePaise":18900},
+                          {"slug":"absent","name":"No photo"},
+                          {"slug":"unsafe","name":"Unsupported photo","imageUrl":"javascript:alert(1)"},
+                          {"slug":"http","name":"Insecure photo","imageUrl":"http://example.test/dove.png"}
+                        ]}
+                        """));
+        var products = new RewaltoComparisonService(api).search("Dove", "");
+        assertEquals("https://cdn.example.test/dove.png", products.get(0).imageUrl());
+        assertEquals(java.util.List.of("blinkit", "zepto"), products.get(0).retailers());
+        assertEquals(new BigDecimal("189.00"), products.get(0).fromPrice());
+        assertTrue(products.subList(1, 4).stream().allMatch(product -> product.imageUrl() == null));
+        assertNull(products.get(1).fromPrice());
+    }
+
+    @Test
     void searchKeepsSeparateProviderIdentitiesForDifferentPacks() throws Exception {
         var api = mock(RewaltoApiService.class);
         when(api.publicPrices("/v1/prices/search?q=Dove+Shampoo&pincode=110016"))
@@ -44,6 +65,7 @@ class RewaltoComparisonServiceTest {
         assertEquals(2, comparison.offers().size());
         assertEquals(2, comparison.verifiedRetailers());
         assertEquals("one", comparison.savings().retailerName());
+        assertEquals(java.util.List.of("one"), comparison.savings().cheapestRetailers());
         assertEquals(new BigDecimal("17.00"), comparison.savings().amount());
         assertEquals(new BigDecimal("8.99"), comparison.savings().percent());
     }
