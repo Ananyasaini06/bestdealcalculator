@@ -36,7 +36,9 @@ Open the storefront at http://localhost:8080.
 
 ## How price comparison works
 
-Historical listings come from Supabase. Cross-store comparisons require a checksum-valid labeled barcode, matching brand, and matching normalized variant title. Ambiguous products appear as single-store listings.
+Historical listings come from Supabase. Equivalent listings require a matching brand and normalized variant title, with either a checksum-valid labeled barcode or explicit pack size/model information. Historical prices are shown separately without a savings claim.
+
+**Compare Prices** searches Rewalto’s free public price catalog independently of Supabase. Choose a distinct product and pack. Prices, stock, location and observation times come from Rewalto; retailer and evidence links are shown when supplied. Savings require an explicit PIN and verified in-stock prices for at least two retailers read within 24 hours of the newest eligible price. The provider’s product identity and confidence are checked alongside the listing unit price to exclude conflicting pack sizes. Unverifiable packs do not contribute to savings.
 
 **Check Recent Prices** requests up to ten Rewalto listings on demand. Results require a matching brand and variant title, a recorded INR price, and a recent observation timestamp. The page displays the observation time, location and retailer link when supplied. Recent savings require multiple retailers, a shared canonical product, the same location and the same UTC observation day. Savings are measured against the highest compared price.
 

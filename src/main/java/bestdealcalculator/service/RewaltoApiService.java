@@ -184,21 +184,50 @@ public class RewaltoApiService {
         }
     }
 
+    public static class PublicPriceLimitException extends IOException {
+        public PublicPriceLimitException() {
+            super("Rewalto public price limit reached");
+        }
+    }
+
+    JsonNode publicPrices(String path) throws IOException, InterruptedException {
+        var response = request(path, false);
+        if (response.statusCode() == 429) {
+            throw new PublicPriceLimitException();
+        }
+        if (response.statusCode() != 200 && response.statusCode() != 301) {
+            throw upstreamError(response);
+        }
+        JsonNode data = json.readTree(response.body()).path("data");
+        if (!data.isObject()) {
+            throw new IOException("Unexpected Rewalto price response");
+        }
+        return data;
+    }
+
     private JsonNode read(String path) throws IOException, InterruptedException {
         if (apiKey.isEmpty()) {
             throw new IllegalStateException("REWALTO_API_KEY is not configured.");
         }
-        HttpRequest request = HttpRequest.newBuilder(BASE.resolve(path))
-                .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer " + apiKey)
-                .header("Accept", "application/json")
-                .GET().build();
-        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        var response = request(path, true);
         if (response.statusCode() != 200) {
-            // Neither the credential nor the provider response body is logged.
-            throw new IOException("Rewalto HTTP " + response.statusCode()
-                    + "; request ID " + response.headers().firstValue("x-request-id").orElse("unavailable"));
+            throw upstreamError(response);
         }
         return json.readTree(response.body());
+    }
+
+    private HttpResponse<String> request(String path, boolean authenticated)
+            throws IOException, InterruptedException {
+        HttpRequest.Builder request = HttpRequest.newBuilder(BASE.resolve(path))
+                .timeout(Duration.ofSeconds(20)).header("Accept", "application/json");
+        if (authenticated) {
+            request.header("Authorization", "Bearer " + apiKey);
+        }
+        return client.send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private IOException upstreamError(HttpResponse<String> response) {
+        return new IOException("Rewalto HTTP " + response.statusCode()
+                + "; request ID " + response.headers().firstValue("x-request-id").orElse("unavailable"));
     }
 }

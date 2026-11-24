@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compare Prices | Best Deal Calculator</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/search.css}">
+</head>
+<body class="shop-page">
+<header class="shop-header">
+    <div class="shop-container shop-header-inner">
+        <a class="shop-logo" th:href="@{/}">Best Deal Calculator</a>
+    </div>
+</header>
+<main class="shop-container shop-main">
+    <h1>Compare Prices</h1>
+    <p>Search products matched by Rewalto. Enter a PIN code to focus on prices recorded in your area.</p>
+    <form action="/compare" method="get">
+        <label for="query">Product name</label>
+        <input type="search" id="query" name="query" maxlength="200" th:value="${query}" required>
+        <label for="pincode">PIN code (optional)</label>
+        <input type="text" id="pincode" name="pincode" inputmode="numeric" pattern="[1-9][0-9]{5}"
+               maxlength="6" th:value="${pincode}">
+        <button type="submit">Find matching products</button>
+    </form>
+    <p th:if="${error}" th:text="${error}" role="alert"></p>
+    <section th:if="${products != null}" aria-labelledby="products-heading">
+        <h2 id="products-heading">Select a product and pack size</h2>
+        <p th:if="${#lists.isEmpty(products)}">Rewalto returned no matching products. Try fewer words.</p>
+        <ul>
+            <li th:each="item : ${products}">
+                <a th:href="@{/compare(query=${query},pincode=${pincode},product=${item.slug})}"
+                   th:text="${item.name}"></a>
+                <span th:unless="${item.packSize.isBlank()}" th:text="| · ${item.packSize}|"></span>
+            </li>
+        </ul>
+    </section>
+    <section th:if="${comparison != null}" aria-labelledby="selected-product">
+        <h2 id="selected-product" th:text="${comparison.product.name}"></h2>
+        <p th:unless="${comparison.product.packSize.isBlank()}" th:text="|Pack size: ${comparison.product.packSize}|"></p>
+        <a th:if="${!query.isBlank()}" th:href="@{/compare(query=${query},pincode=${pincode})}">Back to matching products</a>
+        <h3>Recorded Rewalto offers</h3>
+        <p th:if="${!comparison.pinCovered}">Rewalto has no recent coverage for this PIN code.</p>
+        <p th:if="${!comparison.pinCovered and !#lists.isEmpty(comparison.nearbyPins)}"
+           th:text="|Nearby covered PIN codes: ${#strings.listJoin(comparison.nearbyPins, ', ')}|"></p>
+        <p th:if="${#lists.isEmpty(comparison.offers)}">No dated offers returned for this selection.</p>
+        <p th:if="${comparison.verifiedRetailers >= 2}"
+           th:text="|${comparison.verifiedRetailers} retailers have verified dated prices for this product.|"></p>
+        <ul th:unless="${#lists.isEmpty(comparison.offers)}">
+            <li th:each="offer : ${comparison.offers}">
+                <strong th:text="${offer.retailerName}"></strong>
+                <span th:text="${offer.price == null ? 'Price not reported' : '₹' + offer.price}"></span>
+                <span th:text="| · ${offer.availability} · ${offer.observedAt} (UTC)|"></span>
+                <span th:text="${offer.pincode.isBlank() ? ' · Location not reported' : ' · Location ' + offer.pincode}"></span>
+                <span th:unless="${offer.verified}"> · Pack or identity unverified</span>
+                <a th:if="${offer.productUrl}" th:href="${offer.productUrl}" rel="noopener noreferrer">Visit retailer</a>
+                <a th:if="${offer.sourceUrl}" th:href="${offer.sourceUrl}" rel="noopener noreferrer">Source reading</a>
+            </li>
+        </ul>
+        <p th:if="${comparison.savings != null}" th:with="result=${comparison.savings}"
+           th:text="|${result.retailerName} · Lowest observed option · Difference versus the highest compared price: ₹${result.amount} (${result.percent}%) across ${result.retailers} retailers at PIN ${result.pincode}.|"></p>
+        <p th:if="${comparison.savings == null and !#lists.isEmpty(comparison.offers)}">
+            Savings require verified in-stock prices from at least two retailers at the same PIN code within 24 hours.
+        </p>
+        <p>Source: Rewalto. Prices and stock reflect the observation times shown.</p>
+    </section>
+    <p><a th:href="@{/search}">Browse the historical catalogue</a></p>
+</main>
+</body>
+</html>

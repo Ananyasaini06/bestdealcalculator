@@ -72,7 +72,7 @@
                         <div th:if="${offers != null and !#lists.isEmpty(offers)}">
 
                             <p class="best-price">
-                                <span th:text="${comparison.verified()} ? 'Lowest historical price' : 'Historical price'"></span>
+                                <span th:text="${comparison.verified()} ? 'Historical prices' : 'Historical price'"></span>
                                 <strong th:text="'₹' + ${#numbers.formatDecimal(offers[0].price, 1, 2)}">
                                     ₹0.00
                                 </strong>
@@ -91,9 +91,6 @@
 
                             </div>
 
-                            <p class="savings-text" th:if="${comparison.verified()}"
-                               th:text="|Price difference: &#8377;${#numbers.formatDecimal(comparison.difference(), 1, 2)} (${#numbers.formatDecimal(comparison.percentage(), 1, 2)}% savings vs. highest)|">
-                            </p>
                             <p class="data-note" th:unless="${comparison.verified()}">
                                 No verified cross-store comparison available.
                             </p>

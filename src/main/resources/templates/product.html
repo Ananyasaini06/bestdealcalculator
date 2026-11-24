@@ -55,15 +55,11 @@
                 </p>
 
                 <div class="comparison-row"
-                     th:each="offer, stat : ${offers}">
+                     th:each="offer : ${offers}">
 
                     <div>
                         <strong th:text="${offer.storeName}">Store</strong>
 
-                        <span class="lowest-badge"
-                              th:if="${stat.first and comparison.verified()}">
-                            Lowest historical price
-                        </span>
                     </div>
 
                     <strong th:text="'₹' + ${#numbers.formatDecimal(offer.price, 1, 2)}">
@@ -80,12 +76,10 @@
 
                 </div>
 
-                <div class="savings-box" th:if="${comparison.verified()}"
-                     th:text="|Price difference: &#8377;${#numbers.formatDecimal(comparison.difference(), 1, 2)} (${#numbers.formatDecimal(comparison.percentage(), 1, 2)}% savings vs. highest)|">
-                </div>
 
                 <section class="recent-prices" aria-labelledby="recent-title">
                     <h2 id="recent-title">Recently Retrieved Price</h2>
+                    <a th:href="@{/compare(query=${product.name})}">Search Rewalto’s matched products</a>
                     <button type="button" id="check-recent-prices"
                             th:attr="data-url=@{/product/{id}/recent-prices(id=${product.id})}">
                         Check Recent Prices

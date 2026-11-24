@@ -11,6 +11,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProductMatchingTest {
     @Test
+    void matchingWithoutBarcodeRequiresBrandExactTitleAndExplicitVariant() {
+        var identity = ProductMatching.identity(product("Dove", "Dove Daily Shine Shampoo 180 ml"));
+        assertNotNull(identity);
+        assertEquals(identity, ProductMatching.identity(product("dove", "dove daily shine shampoo 180ml")));
+        assertNotEquals(identity, ProductMatching.identity(product("Dove", "Dove Daily Shine Shampoo 340 ml")));
+        assertNotEquals(identity, ProductMatching.identity(product("Dove", "Dove Daily Shine Shampoo 180 ml 2 pack")));
+        assertNotEquals(identity, ProductMatching.identity(product("Dove", "Dove Intense Repair Shampoo 180 ml")));
+        assertNull(ProductMatching.identity(product("Dove", "Dove Daily Shine Shampoo")));
+    }
+
+    @Test
     void normalizesBrandBarcodeAndUnitSpacingWithoutDroppingVariantDetails() {
         var key = ProductMatching.identity(product("ACME", "Wash Model X-9 2 pack 250 mL GTIN: 4006381333931"));
         assertNotNull(key);

@@ -1,0 +1,94 @@
+package bestdealcalculator.service;
+
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class RewaltoComparisonServiceTest {
+    private static final Instant NOW = Instant.parse("2026-11-24T12:00:00Z");
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void searchKeepsSeparateProviderIdentitiesForDifferentPacks() throws Exception {
+        var api = mock(RewaltoApiService.class);
+        when(api.publicPrices("/v1/prices/search?q=Dove+Shampoo&pincode=110016"))
+                .thenReturn(json.readTree("""
+                        {"products":[
+                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"},
+                          {"slug":"dove-b","name":"Dove Shampoo","packSize":"340 ml"},
+                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"}
+                        ]}
+                        """));
+        var service = new RewaltoComparisonService(api);
+        var results = service.search("Dove Shampoo", "110016");
+        assertEquals(2, results.size());
+        assertNotEquals(results.get(0).slug(), results.get(1).slug());
+        assertEquals("180 ml", results.get(0).packSize());
+        service.search("Dove Shampoo", "110016");
+        verify(api).publicPrices("/v1/prices/search?q=Dove+Shampoo&pincode=110016");
+    }
+
+    @Test
+    void takesOneRecentOfferPerRetailerAndRejectsConflictingPacks() throws IOException {
+        var comparison = compare(
+                offer("one", 17200, 95556, "110016", "2026-11-23T22:00:00Z", "in_stock"),
+                offer("two", 18900, 105000, "110016", "2026-11-24T09:00:00Z", "in_stock"),
+                offer("two", 32400, 95294, "110016", "2026-11-24T09:00:00Z", "in_stock"),
+                offer("two", 19800, 110000, "110016", "2026-11-23T09:00:00Z", "in_stock"));
+        assertEquals(2, comparison.offers().size());
+        assertEquals(2, comparison.verifiedRetailers());
+        assertEquals("one", comparison.savings().retailerName());
+        assertEquals(new BigDecimal("17.00"), comparison.savings().amount());
+        assertEquals(new BigDecimal("8.99"), comparison.savings().percent());
+    }
+
+    @Test
+    void displaysDatedOffersWithoutMixingDatesLocationsOrStockForSavings() throws IOException {
+        var comparison = compare(
+                offer("one", 17200, 95556, "110016", "2026-11-24T09:00:00Z", "in_stock"),
+                offer("two", 18900, 105000, "110016", "2026-11-22T09:00:00Z", "in_stock"),
+                offer("three", 18900, 105000, "110017", "2026-11-24T09:00:00Z", "in_stock"),
+                offer("four", 18900, 105000, "110016", "2026-11-24T09:00:00Z", "out_of_stock"));
+        assertEquals(3, comparison.offers().size());
+        assertNull(comparison.savings());
+    }
+
+    @Test
+    void handlesEmptyInvalidAndUnpricedObservations() throws IOException {
+        assertTrue(compare().offers().isEmpty());
+        var data = json.readTree("""
+                {"product":{"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"},
+                 "offers":[{}, {"retailer":"shop","observedAt":"2026-11-24T09:00:00Z","pincode":"110016",
+                 "productUrl":"javascript:alert(1)","stock":"not_reported"}]}
+                """);
+        var comparison = RewaltoComparisonService.comparison(data, "110016", NOW);
+        assertEquals(1, comparison.offers().size());
+        assertNull(comparison.offers().get(0).price());
+        assertNull(comparison.offers().get(0).productUrl());
+        assertEquals(0, comparison.verifiedRetailers());
+        assertNull(comparison.savings());
+        assertThrows(IOException.class, () ->
+                RewaltoComparisonService.comparison(json.readTree("{}"), "110016", NOW));
+    }
+
+    private RewaltoComparisonService.Comparison compare(String... offers) throws IOException {
+        var data = json.readTree("""
+                {"product":{"slug":"dove-a","name":"Dove Shampoo","packSize":"1 pc (180 ml)"},
+                 "offers":[%s]}
+                """.formatted(String.join(",", offers)));
+        return RewaltoComparisonService.comparison(data, "110016", NOW);
+    }
+
+    private String offer(String retailer, int price, int perLitre, String pin, String time, String stock) {
+        return """
+                {"retailer":"%s","pricePaise":%d,"unitPrice":{"paise":%d,"per":"l"},
+                 "pincode":"%s","observedAt":"%s","stock":"%s","matchConfidence":0.92}
+                """.formatted(retailer, price, perLitre, pin, time, stock);
+    }
+}

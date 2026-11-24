@@ -17,6 +17,9 @@ public final class ProductMatching {
     private static final Pattern UNITS = Pattern.compile(
             "(?<=\\d)\\s+(?=(?:ml|l|mg|g|kg|mm|cm|gb|tb|oz|lb|inch|inches|count|pcs|pack)\\b)");
 
+    private static final Pattern EXPLICIT_VARIANT = Pattern.compile(
+            "\\b(?:[0-9]+(?:[.,][0-9]+)?\\s*(?:ml|l|mg|g|kg|mm|cm|gb|tb|oz|lb|inch|inches|count|pcs|pack)|model\\s+[a-z0-9-]*[0-9][a-z0-9-]*)\\b");
+
     record Identity(String gtin, String brand, String title) {}
     public record Comparison(List<Offer> offers, boolean verified, BigDecimal difference, BigDecimal percentage) {}
 
@@ -24,8 +27,12 @@ public final class ProductMatching {
         String brand = normalize(product.getBrand());
         String name = normalize(product.getName());
         var matcher = GTIN.matcher(name);
-        if (brand.isEmpty() || !matcher.find()) {
+        if (brand.isEmpty()) {
             return null;
+        }
+        if (!matcher.find()) {
+            return EXPLICIT_VARIANT.matcher(name).find()
+                    ? new Identity(null, brand, UNITS.matcher(name).replaceAll("")) : null;
         }
         String barcode = matcher.group(1);
         String title = normalize(matcher.replaceFirst(" "));
