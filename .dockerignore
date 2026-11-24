@@ -1,5 +1,7 @@
 *
 !pom.xml
+!.mvn/
+!.mvn/docker-settings.xml
 !src/
 !src/**
 !Dockerfile
