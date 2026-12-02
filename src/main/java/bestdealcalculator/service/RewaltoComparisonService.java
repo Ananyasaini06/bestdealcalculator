@@ -31,6 +31,27 @@ public class RewaltoComparisonService {
             "(?:1\\s*(?:pc|piece)\\s*\\(\\s*)?([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|ml|l)(?:\\s*\\))?");
     private static final Duration MAX_AGE = Duration.ofDays(30);
     private static final Duration COMPARISON_WINDOW = Duration.ofHours(24);
+    // Storefronts for retailers whose evidence URL may point at a data endpoint.
+    private static final Map<String, String> RETAILER_STOREFRONTS = Map.ofEntries(
+            Map.entry("ajio", "https://www.ajio.com/"),
+            Map.entry("amazon_in", "https://www.amazon.in/"),
+            Map.entry("apollo_247", "https://www.apollo247.com/"),
+            Map.entry("apollo_pharmacy", "https://www.apollopharmacy.in/"),
+            Map.entry("bigbasket", "https://www.bigbasket.com/"),
+            Map.entry("blinkit", "https://blinkit.com/"),
+            Map.entry("dmart", "https://www.dmart.in/"),
+            Map.entry("flipkart", "https://www.flipkart.com/"),
+            Map.entry("flipkart_minutes", "https://www.flipkart.com/"),
+            Map.entry("instamart", "https://www.swiggy.com/instamart"),
+            Map.entry("jiomart", "https://www.jiomart.com/"),
+            Map.entry("meesho", "https://www.meesho.com/"),
+            Map.entry("myntra", "https://www.myntra.com/"),
+            Map.entry("nykaa", "https://www.nykaa.com/"),
+            Map.entry("pharmeasy", "https://pharmeasy.in/"),
+            Map.entry("purplle", "https://www.purplle.com/"),
+            Map.entry("tata_1mg", "https://www.1mg.com/"),
+            Map.entry("tata_cliq", "https://www.tatacliq.com/"),
+            Map.entry("zepto", "https://www.zepto.com/"));
     private final RewaltoApiService api;
     private final Map<String, CacheEntry> cache = new LinkedHashMap<>();
 
@@ -42,7 +63,11 @@ public class RewaltoComparisonService {
                           String imageUrl, List<String> retailers, BigDecimal fromPrice) {}
     public record Offer(String retailer, String retailerName, BigDecimal price, Instant observedAt,
                         String pincode, String availability, String productUrl, String sourceUrl,
-                        boolean verified) {}
+                        boolean verified) {
+        public String retailerUrl() {
+            return productUrl != null ? productUrl : RETAILER_STOREFRONTS.get(retailer);
+        }
+    }
     public record Savings(String retailerName, BigDecimal amount, BigDecimal percent,
                           String pincode, int retailers, List<String> cheapestRetailers) {}
     public record Comparison(Product product, List<Offer> offers, Savings savings,

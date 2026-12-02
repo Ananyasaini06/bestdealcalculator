@@ -15,6 +15,27 @@ class RewaltoComparisonServiceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void keepsEvidenceSeparateFromStorefrontAndPrefersTheExactProductLink() throws Exception {
+        var data = json.readTree("""
+                {"product":{"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"},
+                 "offers":[
+                   {"retailer":"apollo_247","observedAt":"2026-11-24T09:00:00Z","pincode":"110016",
+                    "sourceUrl":"https://apigateway.apollo247.in/search-service/v5/fullSearch"},
+                   {"retailer":"zepto","observedAt":"2026-11-24T09:00:00Z","pincode":"110016",
+                    "productUrl":"https://www.zepto.com/example"},
+                   {"retailer":"unknown","observedAt":"2026-11-24T09:00:00Z","pincode":"110016"}
+                 ]}
+                """);
+        var offers = RewaltoComparisonService.comparison(data, "110016", NOW).offers();
+        assertEquals("https://www.apollo247.com/", offers.get(0).retailerUrl());
+        assertEquals("https://apigateway.apollo247.in/search-service/v5/fullSearch", offers.get(0).sourceUrl());
+        assertNull(offers.get(0).productUrl());
+        assertEquals("https://www.zepto.com/example", offers.get(1).retailerUrl());
+        assertNull(offers.get(1).sourceUrl());
+        assertNull(offers.get(2).retailerUrl());
+    }
+
+    @Test
     void prioritizesProductsWithPhotosAndMultipleDistinctRetailersWithoutRemovingResults() throws Exception {
         var api = mock(RewaltoApiService.class);
         when(api.publicPrices("/v1/prices/search?q=Shampoo"))
