@@ -15,10 +15,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Controller
 public class SearchController {
+
+    private static final Pattern CONDOM_LISTING = Pattern.compile("\\bcondoms?\\b", Pattern.CASE_INSENSITIVE);
 
     private final ProductRepository productRepository;
     private final OfferRepository offerRepository;
@@ -49,6 +52,7 @@ public class SearchController {
 
         List<Product> allProducts =
                 productRepository.findByNameContainingIgnoreCase(query.trim()).stream()
+                        .filter(product -> !isCondomListing(product))
                         .filter(product -> !product.getDisplayImageUrls().isEmpty()).toList();
         var candidates = ProductMatching.candidates(allProducts, productRepository);
         Set<Long> offerIds = allProducts.stream().map(Product::getId).collect(Collectors.toSet());
@@ -164,10 +168,15 @@ public class SearchController {
         }
     }
 
+    private static boolean isCondomListing(Product product) {
+        return CONDOM_LISTING.matcher(Objects.toString(product.getName(), "")).find()
+                || CONDOM_LISTING.matcher(Objects.toString(product.getCategory(), "")).find();
+    }
+
     @GetMapping("/product/{id}")
     public String productDetails(@PathVariable Long id, Model model) {
 
-        Optional<Product> result = productRepository.findById(id);
+        Optional<Product> result = productRepository.findById(id).filter(product -> !isCondomListing(product));
 
         if (result.isEmpty()) {
             return "redirect:/";
