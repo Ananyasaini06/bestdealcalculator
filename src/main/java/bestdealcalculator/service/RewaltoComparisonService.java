@@ -62,7 +62,10 @@ public class RewaltoComparisonService {
                 matches.putIfAbsent(product.slug(), product);
             }
         }
-        return List.copyOf(matches.values());
+        return matches.values().stream()
+                .sorted(Comparator.comparing((Product item) ->
+                        item.imageUrl() != null && item.retailers().size() >= 2).reversed())
+                .toList();
     }
 
     public Comparison compare(String slug, String pincode) throws IOException, InterruptedException {

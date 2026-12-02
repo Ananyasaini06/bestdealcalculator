@@ -29,7 +29,7 @@
             <div th:unless="${#lists.isEmpty(products)}" class="filter-bar" hidden data-controls>
                 <label>Pack size <select aria-label="Pack size" data-filter="pack"><option value="">All packs</option></select></label>
                 <label>Retailer <select aria-label="Retailer" data-filter="retailers"><option value="">All retailers</option></select></label>
-                <label>Sort <select aria-label="Sort" data-sort><option value="">Relevance</option><option value="price">Lowest observed price</option>
+                <label>Sort <select aria-label="Sort" data-sort><option value="">Photos and multiple retailers first</option><option value="price">Lowest observed price</option>
                     <option value="retailers">Most listed retailers</option></select></label>
             </div>
         </div>

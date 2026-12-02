@@ -15,12 +15,33 @@ class RewaltoComparisonServiceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void prioritizesProductsWithPhotosAndMultipleDistinctRetailersWithoutRemovingResults() throws Exception {
+        var api = mock(RewaltoApiService.class);
+        when(api.publicPrices("/v1/prices/search?q=Shampoo"))
+                .thenReturn(json.readTree("""
+                        {"products":[
+                          {"slug":"no-photo","name":"No photo","retailers":["blinkit","zepto"]},
+                          {"slug":"one","name":"One retailer","retailers":["blinkit","BLINKIT"],
+                           "imageUrl":"https://cdn.example.test/one.jpg"},
+                          {"slug":"preferred-a","name":"Preferred A","retailers":["blinkit","zepto"],
+                           "imageUrl":"https://cdn.example.test/a.jpg"},
+                          {"slug":"unknown","name":"Retailers unknown"},
+                          {"slug":"preferred-b","name":"Preferred B","retailers":["instamart","zepto"],
+                           "imageUrl":"https://cdn.example.test/b.jpg"}
+                        ]}
+                        """));
+        var results = new RewaltoComparisonService(api).search("Shampoo", "");
+        assertEquals(java.util.List.of("preferred-a", "preferred-b", "no-photo", "one", "unknown"),
+                results.stream().map(RewaltoComparisonService.Product::slug).toList());
+    }
+
+    @Test
     void fillsMissingPhotoOnlyForTheVerifiedManufacturerVariant() throws Exception {
         var api = mock(RewaltoApiService.class);
         var service = new RewaltoComparisonService(api);
         String row = """
                 {"slug":"dove-glycolic-hydration-shampoo-180ml-88f5b15c",
-                 "name":"Dove Glycolic Hydration Shampoo","brand":"Dove","packSize":"%s"}
+                 "name":"Dove Glycolic Hydration Shampoo","brand":"Dove","packSize":"%s","retailers":["blinkit","zepto"]}
                 """;
         when(api.publicPrices("/v1/prices/search?q=180"))
                 .thenReturn(json.readTree("{\"products\":[" + row.formatted("180 ml") + "]}"));
@@ -38,9 +59,9 @@ class RewaltoComparisonServiceTest {
                         {"products":[
                           {"slug":"valid","name":"Dove 180 ml","imageUrl":"https://cdn.example.test/dove.png",
                            "retailers":["blinkit","BLINKIT","zepto","bad retailer"],"fromPricePaise":18900},
-                          {"slug":"absent","name":"No photo"},
-                          {"slug":"unsafe","name":"Unsupported photo","imageUrl":"javascript:alert(1)"},
-                          {"slug":"http","name":"Insecure photo","imageUrl":"http://example.test/dove.png"}
+                          {"slug":"absent","name":"No photo","retailers":["blinkit","zepto"]},
+                          {"slug":"unsafe","name":"Unsupported photo","imageUrl":"javascript:alert(1)","retailers":["blinkit","zepto"]},
+                          {"slug":"http","name":"Insecure photo","imageUrl":"http://example.test/dove.png","retailers":["blinkit","zepto"]}
                         ]}
                         """));
         var products = new RewaltoComparisonService(api).search("Dove", "");
@@ -57,14 +78,16 @@ class RewaltoComparisonServiceTest {
         when(api.publicPrices("/v1/prices/search?q=Dove+Shampoo&pincode=110016"))
                 .thenReturn(json.readTree("""
                         {"products":[
-                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"},
-                          {"slug":"dove-b","name":"Dove Shampoo","packSize":"340 ml"},
-                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml"}
+                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml","retailers":["blinkit","zepto"]},
+                          {"slug":"dove-b","name":"Dove Shampoo","packSize":"340 ml","retailers":["blinkit","zepto"]},
+                          {"slug":"dove-a","name":"Dove Shampoo","packSize":"180 ml","retailers":["blinkit","zepto"]},
+                          {"slug":"single","name":"Single retailer","retailers":["blinkit","BLINKIT"]},
+                          {"slug":"unknown","name":"Retailer unknown"}
                         ]}
                         """));
         var service = new RewaltoComparisonService(api);
         var results = service.search("Dove Shampoo", "110016");
-        assertEquals(2, results.size());
+        assertEquals(4, results.size());
         assertNotEquals(results.get(0).slug(), results.get(1).slug());
         assertEquals("180 ml", results.get(0).packSize());
         service.search("Dove Shampoo", "110016");
