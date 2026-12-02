@@ -22,6 +22,10 @@ import java.util.regex.Pattern;
 
 @Service
 public class RewaltoComparisonService {
+    // Exact 180 ml variant from the Dove India product page:
+    // https://www.dove-india.com/collections/hair-campaign/products/dove-glycolic-hydration-shampoo-180ml
+    private static final String DOVE_GLYCOLIC_PHOTO =
+            "https://www.dove-india.com/cdn/shop/files/26591_H-8901030670428.jpg?v=1714979803";
     private static final BigDecimal VERIFIED_CONFIDENCE = new BigDecimal("0.92");
     private static final Pattern SINGLE_PACK = Pattern.compile(
             "(?:1\\s*(?:pc|piece)\\s*\\(\\s*)?([0-9]+(?:\\.[0-9]+)?)\\s*(kg|g|ml|l)(?:\\s*\\))?");
@@ -240,7 +244,13 @@ public class RewaltoComparisonService {
         if (brand.matches("\\[\"[^\"]+\"\\]")) {
             brand = brand.substring(2, brand.length() - 2);
         }
-        return new Product(slug, name, brand, text(row, "packSize"),
+        String packSize = text(row, "packSize");
+        if (imageUrl == null && "dove-glycolic-hydration-shampoo-180ml-88f5b15c".equals(slug)
+                && "Dove".equalsIgnoreCase(brand)
+                && "180ml".equalsIgnoreCase(packSize.replace(" ", ""))) {
+            imageUrl = DOVE_GLYCOLIC_PHOTO;
+        }
+        return new Product(slug, name, brand, packSize,
                 imageUrl, List.copyOf(retailers), fromPrice);
     }
 

@@ -15,6 +15,22 @@ class RewaltoComparisonServiceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
+    void fillsMissingPhotoOnlyForTheVerifiedManufacturerVariant() throws Exception {
+        var api = mock(RewaltoApiService.class);
+        var service = new RewaltoComparisonService(api);
+        String row = """
+                {"slug":"dove-glycolic-hydration-shampoo-180ml-88f5b15c",
+                 "name":"Dove Glycolic Hydration Shampoo","brand":"Dove","packSize":"%s"}
+                """;
+        when(api.publicPrices("/v1/prices/search?q=180"))
+                .thenReturn(json.readTree("{\"products\":[" + row.formatted("180 ml") + "]}"));
+        when(api.publicPrices("/v1/prices/search?q=340"))
+                .thenReturn(json.readTree("{\"products\":[" + row.formatted("340 ml") + "]}"));
+        assertTrue(service.search("180", "").get(0).imageUrl().startsWith("https://www.dove-india.com/"));
+        assertNull(service.search("340", "").get(0).imageUrl());
+    }
+
+    @Test
     void mapsProviderPhotoAndListingMetadataAndRejectsUnusableImages() throws Exception {
         var api = mock(RewaltoApiService.class);
         when(api.publicPrices("/v1/prices/search?q=Dove"))
