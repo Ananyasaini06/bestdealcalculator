@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -47,7 +48,8 @@ public class SearchController {
         }
 
         List<Product> allProducts =
-                productRepository.findByNameContainingIgnoreCase(query.trim());
+                productRepository.findByNameContainingIgnoreCase(query.trim()).stream()
+                        .filter(product -> !product.getDisplayImageUrls().isEmpty()).toList();
         var candidates = ProductMatching.candidates(allProducts, productRepository);
         Set<Long> offerIds = allProducts.stream().map(Product::getId).collect(Collectors.toSet());
         candidates.values().forEach(offerIds::addAll);
@@ -63,6 +65,12 @@ public class SearchController {
         List<Product> filteredProducts = new ArrayList<>();
 
         for (Product product : allProducts) {
+            List<Offer> allOffers = offersByProduct.getOrDefault(product.getId(), List.of()).stream()
+                    .filter(SearchController::hasRetailerLink).toList();
+            if (allOffers.isEmpty()) {
+                continue;
+            }
+
 
             if (product.getBrand() != null &&
                     !product.getBrand().isBlank()) {
@@ -73,8 +81,6 @@ public class SearchController {
                     !product.getCategory().isBlank()) {
                 categories.add(product.getCategory());
             }
-
-            List<Offer> allOffers = offersByProduct.getOrDefault(product.getId(), List.of());
 
             for (Offer offer : allOffers) {
                 stores.add(offer.getStoreName());
@@ -93,8 +99,12 @@ public class SearchController {
             var identity = ProductMatching.identity(product);
             List<Long> matchedIds = identity == null ? List.of() : candidates.getOrDefault(identity, List.of());
             List<Offer> ownOffers = filterOffers(allOffers, store, minPrice, maxPrice);
+            if (ownOffers.isEmpty()) {
+                continue;
+            }
             List<Offer> matchedOffers = filterOffers(matchedIds.stream()
-                    .flatMap(id -> offersByProduct.getOrDefault(id, List.of()).stream()).toList(),
+                    .flatMap(id -> offersByProduct.getOrDefault(id, List.of()).stream())
+                    .filter(SearchController::hasRetailerLink).toList(),
                     store, minPrice, maxPrice);
             var comparison = ProductMatching.compare(ownOffers, matchedOffers);
             if (comparison.offers().isEmpty() || (comparison.verified() && !displayedMatches.add(identity))) {
@@ -184,6 +194,20 @@ public class SearchController {
     private Map<Long, List<Offer>> loadOffers(Collection<Long> ids) {
         return ids.isEmpty() ? Map.of() : offerRepository.findByProduct_IdInOrderByPriceAsc(ids).stream()
                 .collect(Collectors.groupingBy(offer -> offer.getProduct().getId()));
+    }
+
+    private static boolean hasRetailerLink(Offer offer) {
+        String value = offer.getProductUrl();
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        try {
+            URI url = URI.create(value.strip());
+            return url.getHost() != null && url.getRawUserInfo() == null
+                    && ("https".equalsIgnoreCase(url.getScheme()) || "http".equalsIgnoreCase(url.getScheme()));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     private static List<Offer> filterOffers(List<Offer> offers, String store, BigDecimal min, BigDecimal max) {

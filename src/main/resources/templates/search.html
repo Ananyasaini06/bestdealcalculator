@@ -33,7 +33,7 @@
         <div class="results-toolbar">
             <div>
                 <h1>Search results</h1>
-                <p th:text="|${#lists.size(products)} products found|">0 products found</p>
+                <p data-historical-result-count th:text="|${#lists.size(products)} products found|">0 products found</p>
             </div>
             <button type="button" id="open-filters" class="filter-toggle"
                     aria-haspopup="dialog" aria-controls="filter-drawer" aria-expanded="false">
@@ -41,7 +41,7 @@
             </button>
         </div>
 
-        <p class="empty-results" th:if="${#lists.isEmpty(products)}">
+        <p class="empty-results" data-historical-empty th:attr="hidden=${#lists.isEmpty(products) ? null : 'hidden'}">
             No matching products found. Try changing your search or filters.
         </p>
 
@@ -52,7 +52,7 @@
 
                 <div class="product-image" th:with="photos=${product.displayImageUrls}">
 
-                    <img loading="lazy"
+                    <img loading="lazy" data-historical-image-required=""
                          th:src="${#lists.isEmpty(photos)} ? @{/images/product-placeholder.png} : ${photos[0]}"
                          th:attr="data-image-fallback=@{/images/product-placeholder.png},
                                   data-image-alternates=${#lists.size(photos) > 1 ? #strings.listJoin(photos.subList(1, photos.size()), ' ') : null},

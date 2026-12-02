@@ -11,6 +11,19 @@ document.addEventListener('error', (event) => {
         return;
     }
 
+    if (image.hasAttribute('data-historical-image-required')) {
+        const card = image.closest('.product-card');
+        const grid = card?.parentElement;
+        const resultsSection = grid?.closest('.results-section');
+        if (card && grid && resultsSection) {
+            card.remove();
+            const count = grid.querySelectorAll('.product-card').length;
+            resultsSection.querySelector('[data-historical-result-count]').textContent = `${count} products found`;
+            resultsSection.querySelector('[data-historical-empty]').hidden = count !== 0;
+            return;
+        }
+    }
+
     const fallback = new URL(image.dataset.imageFallback, document.baseURI).href;
     delete image.dataset.imageFallback;
     if (image.dataset.imageUnavailable) {
