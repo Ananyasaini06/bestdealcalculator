@@ -129,8 +129,6 @@
                         <a th:if="${offer.retailerUrl()}" th:href="${offer.retailerUrl()}" rel="noopener noreferrer"
                            th:text="${offer.productUrl == null ? 'Visit retailer homepage →' : 'Visit retailer →'}">Visit retailer →</a>
                         <span th:unless="${offer.retailerUrl()}">Retailer link unavailable</span>
-                        <a th:if="${offer.sourceUrl}" th:href="${offer.sourceUrl}" rel="noopener noreferrer">Source reading →</a>
-                        <span th:unless="${offer.sourceUrl}">Source reading unavailable</span>
                     </div>
                 </article>
             </div>
