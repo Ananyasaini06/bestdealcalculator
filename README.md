@@ -1,61 +1,139 @@
 # Best Deal Calculator
 
-A Spring Boot storefront for exploring historical prices from six Indian retailers and checking recent Rewalto observations for individual products. Search by product name, filter by retailer, brand, category or price, and sort results by price. The storefront is live at <https://bestdealcalculator.onrender.com>.
+**UCS553 Enterprise Web Application** · Thapar Institute of Engineering and Technology, Patiala
 
-## Live Demo
+## Live demo
 
-[Open Best Deal Calculator](https://bestdealcalculator.onrender.com)
+[Open Best Deal Calculator](https://bestdealcalculator.onrender.com) · [Compare prices by PIN](https://bestdealcalculator.onrender.com/compare) · [GitHub repository](https://github.com/Ananyasaini06/bestdealcalculator)
 
-## Run locally
+## Overview and objectives
 
-Install JDK 17 and configure these environment variables for the process that launches Spring Boot.
+Best Deal Calculator helps shoppers answer a specific question: **which retailer had the lowest observed price for this pack in my delivery area?** The [deployed application](https://bestdealcalculator.onrender.com) lets a shopper select a product, enter a six-digit Indian delivery PIN, and inspect the retailer, stock status, price and time behind a comparison. A separate catalogue supports browsing historical prices. The objectives are to make product identity and location explicit, calculate reproducible savings, and show when the evidence is insufficient to name a cheapest retailer.
 
-| Variable | Purpose |
+| Page | What you can do |
 | --- | --- |
-| DB_URL | PostgreSQL JDBC URL for the existing Supabase database, with TLS enabled |
-| DB_USERNAME | Database user with read access to the catalog |
-| DB_PASSWORD | Database password |
-| REWALTO_API_KEY | Optional server-side key with data:read and usage:read scopes for recent prices |
-| PORT | HTTP port (default 8080) |
+| Home `/` | Start a product search, optionally enter a delivery PIN, or open the historical catalogue. |
+| Compare Prices `/compare` | Search Rewalto products by name. Filter by pack or retailer and sort by lowest observed price or number of retailers. Select a canonical product to inspect offers, filter stock and retailer, and sort by observation time, price or retailer name. |
+| Historical Catalogue `/search` | Search names, open the collapsible filter drawer, select brand, category, retailer and price bounds, and sort prices in either direction. Cards adapt from a four-column desktop grid to smaller screens. |
+| Catalogue detail `/product/{id}` | Inspect historical offers and retailer links, open a matched-product search, or select **Check Recent Prices** to request recent observations for that listing. |
 
-Use IntelliJ run-configuration environment variables or export the variables in your shell. The app expects existing products and offers tables and validates their schema on startup. Database exports and local credentials are excluded from the repository.
+## Data sources and schema
 
-On Windows, run:
+The historical Supabase dataset contains **4,497 products and 4,497 offers** from Amazon, BigBasket, Flipkart, Myntra, Nykaa and Zepto. These are stored row counts. Catalogue search requires a usable product image and retailer link and excludes condom listings, so the visible result count can be smaller. Rewalto supplies a separate set of observations with its own retailer coverage, PINs and timestamps. The application reads these observations on demand and caches them in memory.
 
-```powershell
-.\mvnw.cmd spring-boot:run
+| PostgreSQL table | Mapped fields | Relationship |
+| --- | --- | --- |
+| `products` | `id` (primary key), `name`, `brand`, `category`, `image_url` | One historical product can have multiple offers. The image field can hold a URL or gallery. |
+| `offers` | `id` (primary key), `product_id` (required foreign key), `store_name`, `price` (decimal), `product_url`, `last_updated` (offset timestamp) | Each offer belongs to one product through `offers.product_id → products.id`. |
+
+## Architecture and technology
+
+```mermaid
+flowchart LR
+    Browser["Browser · HTML, CSS, JavaScript"] --> MVC["Spring MVC controllers"]
+    MVC --> Views["Thymeleaf templates"]
+    Views --> Browser
+    MVC --> JPA["Spring Data JPA repositories"]
+    JPA --> DB[("Supabase PostgreSQL")]
+    MVC --> Compare["RewaltoComparisonService"]
+    Compare --> Client["RewaltoApiService"]
+    MVC --> Client
+    Client --> API["Rewalto REST API"]
 ```
 
-On Linux or macOS, run:
+| Layer | Implementation |
+| --- | --- |
+| Runtime and web | Java 17, Spring Boot 4.0.9, Spring MVC and Thymeleaf |
+| Interface | HTML, CSS and JavaScript for responsive cards, filters, sorting, gallery fallbacks and request feedback |
+| Persistence and observations | Spring Data JPA, Supabase PostgreSQL and the Rewalto REST API |
+| Build and delivery | Maven Wrapper, GitHub, multistage Docker build and a Render Docker web service |
 
-```sh
-sh mvnw spring-boot:run
+## Price retrieval and matching
+
+**PIN comparison.** The server calls the public Rewalto routes `GET /v1/prices/search` and `GET /v1/prices/products/{slug}`, passing the selected PIN when supplied. These reads use no bearer credential. Responses are cached by request path for 15 minutes. The results page shows recorded INR prices, stock status, observation time in UTC and location. It can suggest nearby covered PINs when the requested PIN lacks coverage.
+
+A common product slug alone is insufficient because retailers can attach different packs to it. The comparison service checks the selected single pack in g, kg, ml or l against the retailer's unit price, allowing one paise of rounding difference. It discards conflicting packs and marks an offer verified only with pack evidence and match confidence from 0.92 through 1. Missing pack evidence can leave a visible unverified row. Savings require priced, verified, in-stock offers from at least two distinct retailers at the requested PIN, within 24 hours of the newest eligible observation. The service limits observation age to 30 days and identifies ties for lowest price.
+
+**Historical catalogue.** Historical comparisons require a labeled, checksum-valid GTIN, UPC or EAN, a matching normalized brand and a matching variant title. The application compares the lowest eligible offer per retailer. Ambiguous products remain single-store listings.
+
+**Check Recent Prices.** The product-detail button calls the application's `POST /product/{id}/recent-prices` endpoint. The backend uses `REWALTO_API_KEY` as a bearer credential, checks `/v1/credits/balance`, and requests up to ten results from `/v1/data/listings/search` with `include=latest`. This path matches the historical listing's brand and normalized variant title, checks explicit size or model evidence and rejects conflicting pack information. Its savings rule requires the same canonical product ID, location and UTC observation day across retailers. Successful lookups, including empty results, are cached for 24 hours. Its 20-attempt daily limit and 30-second interval apply per running instance.
+
+**Images and timestamps.** Historical cards can recover usable URLs from stored galleries and normalize legacy retailer image paths. The comparison page accepts HTTPS product images and has a manufacturer-photo fallback for the specifically identified Dove Glycolic Hydration Shampoo 180 ml variant. A placeholder handles unavailable images. Rewalto prices are converted from paise to rupees. An observation timestamp describes when the retailer was checked; the time the application retrieves the record can be later. Store links may lead to a retailer storefront when a product-page URL is unavailable.
+
+## Savings and dated example
+
+For eligible retailer prices, let **H** be the highest and **L** the lowest. **Savings in INR = H − L**. **Percentage savings = 100 × (H − L) / H**, rounded to two decimal places.
+
+The project report records the following verified comparison for **Dove Hair Fall Rescue Shampoo, 180 ml**, at **PIN 110016** on **24 November 2026**.
+
+| Retailer | Observed price | Observation time (UTC) | Stock |
+| --- | ---: | --- | --- |
+| Apollo | ₹172.00 | 03:12:10 | In stock |
+| Zepto | ₹189.00 | 09:33:58 | In stock |
+
+Apollo was **₹17.00 lower**, or **8.99%** of ₹189.00. The Ajio listing lacked sufficient pack evidence and was excluded. This example describes the recorded observations on that date. **Genuine deployment screenshots** are available in Chapter 4 of the [submitted project report](Best_Deal_Calculator_UCS553_Report.docx), including the PIN search grid (Figure 4.2) and retailer comparison (Figure 4.3).
+
+## Project structure
+
+```text
+src/main/java/bestdealcalculator/
+  BestdealcalculatorApplication.java
+  controller/   HomeController, CompareController, SearchController,
+                RecentPricesController, ProductMatching
+  model/        Product, Offer
+  repository/   ProductRepository, OfferRepository
+  service/      RewaltoApiService, RewaltoComparisonService
+src/main/resources/
+  application.properties
+  templates/    index.html, compare.html, search.html, product.html,
+                error.html, fragments/comparison.html
+  static/       css/, js/, images/
+src/test/java/bestdealcalculator/
+  BestdealcalculatorApplicationTests.java
+  controller/   ProductMatchingTest, SearchControllerTest
+  service/      RewaltoApiServiceTest, RewaltoComparisonServiceTest
+.mvn/           Maven wrapper configuration and Docker build settings
+pom.xml         Maven dependencies, Java release and build plugins
+mvnw, mvnw.cmd  Maven launchers
+Dockerfile, .dockerignore, render.yaml
 ```
 
-Open the storefront at http://localhost:8080.
+## Local setup
 
-## How price comparison works
+Install **JDK 17** and configure read access to an existing Supabase PostgreSQL database with the mapped tables. Hibernate validates the schema at startup. For a local build or test run, the Maven Wrapper and network access for initial dependency downloads are sufficient.
 
-Historical listings come from Supabase. Equivalent listings require a matching brand and normalized variant title, with either a checksum-valid labeled barcode or explicit pack size/model information. Historical prices are shown separately without a savings claim.
+| Environment variable | Purpose |
+| --- | --- |
+| `DB_URL` | Supabase PostgreSQL JDBC URL with TLS enabled |
+| `DB_USERNAME` | Database user with catalogue read access |
+| `DB_PASSWORD` | Database password |
+| `REWALTO_API_KEY` | Server-side key for authenticated catalogue-detail lookups with `data:read` and `usage:read` scopes |
+| `PORT` | HTTP port, defaults to 8080 locally |
 
-**Compare Prices** searches Rewalto’s free public price catalog independently of Supabase. Choose a distinct product and pack. Prices, stock, location and observation times come from Rewalto; retailer and evidence links are shown when supplied. Savings require an explicit PIN and verified in-stock prices for at least two retailers read within 24 hours of the newest eligible price. The provider’s product identity and confidence are checked alongside the listing unit price to exclude conflicting pack sizes. Unverifiable packs do not contribute to savings.
+In **IntelliJ IDEA**, open `pom.xml` as a Maven project, select JDK 17 as the project SDK and reload Maven. Under **Run → Edit Configurations**, select or create an Application configuration for `bestdealcalculator.BestdealcalculatorApplication`. Set its environment variables there and run it. For terminal commands, set the variables in the launching shell. Keep secret values in local run settings or the deployment environment.
 
-**Check Recent Prices** requests up to ten Rewalto listings on demand. Results require a matching brand and variant title, a recorded INR price, and a recent observation timestamp. The page displays the observation time, location and retailer link when supplied. Recent savings require multiple retailers, a shared canonical product, the same location and the same UTC observation day. Savings are measured against the highest compared price.
+| Task | Windows PowerShell | Linux / macOS |
+| --- | --- | --- |
+| Run tests | `.\mvnw.cmd test` | `sh mvnw test` |
+| Clean build, test and package | `.\mvnw.cmd clean verify` | `sh mvnw clean verify` |
+| Start locally | `.\mvnw.cmd spring-boot:run` | `sh mvnw spring-boot:run` |
 
-The app checks available free credits before an uncached request. It caches results for 24 hours and limits uncached searches to 20 attempts per UTC day with a 30-second interval. Limits and cached results are held in memory per instance and reset on restart.
+Open <http://localhost:8080>, or run the packaged application with `java -jar target/bestdealcalculator-0.0.1-SNAPSHOT.jar`.
 
-## Build and test
+## Verification and deployment
 
-Run `./mvnw.cmd clean verify` on Windows or `sh mvnw clean verify` on Linux and macOS. The test suite uses H2 and can run without external credentials. Maven creates the executable JAR in `target/`.
+On **6 December 2026**, Maven `clean verify` against source revision `bb30c7a` built the executable JAR and passed **16 tests with zero failures, errors or skips**. The suite covers application startup with H2, historical search and matching, and Rewalto observation and comparison rules. These are reproducible local tests; the dated deployment evidence is in the project report.
 
-## Render deployment
+The Docker build stage uses Maven and Eclipse Temurin 17 to run `clean verify`. The runtime stage copies the packaged JAR into a Java 17 JRE image and runs it as a non-root user. The Render Blueprint configures one free Docker web service, a health check at `/` and manually triggered deployments. Render supplies `PORT`; configure the database and Rewalto secrets through the service's environment settings.
 
-The included Dockerfile builds and tests the application. The Render Blueprint defines one Docker web service, accepts the environment variables above, and uses the home page for its HTTP health check. Supply secrets through Render environment settings. The runtime uses Java 17 with a non-root user. Render supplies PORT at runtime. Set DB_URL to the existing Supabase JDBC connection string with TLS enabled. Docker image startup still needs a smoke test on a Docker-capable host.
+## Limitations and future scope
 
-## Demonstration acceptance
+Coverage varies by retailer, product, PIN and observation date. A missing price or unknown stock status limits what can be compared. Prices at checkout may differ from the recorded observations. In-memory caches and request counters reset when the service restarts.
 
-All six Maven tests passed on 19 November 2026. The packaged JAR started against read-only Supabase. Chromium checks passed for searching, all six retailer filters, price bounds, sorting, historical prices, product details, images and placeholders, and layouts from 360 to 1280 pixels.
+Potential extensions include image-based product search, opt-in price alerts, additional retailer integrations and price-history graphs using dated observations.
 
-The catalog contained 4,497 products and 4,497 offers. Zero historical products qualified for verified multi-retailer comparisons. One real recent-price check for Alisha Solid Women's Cycling Shorts returned HTTP 200, zero verified offers, and a zero-credit receipt. A repeat click used the cache. The catalog-wide number of recent matches is unknown because recent searches run on demand.
+## Contributor
 
-For the demonstration, use the catalog to show browsing, filtering and historical prices. Use the automated tests to demonstrate positive verified savings. The regression test also covers duplicate listings from one retailer. Savings compare the lowest eligible price from each distinct retailer, so a more expensive duplicate cannot inflate the difference.
+| Name | Roll number | Course | Institute |
+| --- | --- | --- | --- |
+| Ananya Saini | 1024030146 | UCS553 Enterprise Web Application | Thapar Institute of Engineering and Technology, Patiala |
